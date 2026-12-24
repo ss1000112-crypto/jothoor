@@ -242,7 +242,7 @@ function openProfile(id){
   ${p.bio?`<p class="note">${esc(p.bio)}</p>`:""}
   <h3>الصور</h3>${gl.length?`<div class="gal">${gl.map(x=>`<img src="${x.img}" title="${esc(x.cap||"")}" alt="" ${canEdit()?`onclick="delGal('${x.id}','${id}')"`:""}>`).join("")}</div>${canEdit()?`<small>اضغط على صورة لحذفها</small>`:""}`:"<p>لا توجد صور.</p>"}
   ${canEdit()?`<div class="card" style="margin-top:10px"><label>رفع صورة</label><input id="up" type="file" accept="image/*"><input id="cap" placeholder="وصف الصورة"><button class="btn sm" onclick="upPhoto('${id}')">رفع</button></div>`:""}
-  ${canEdit()&&p.gender==="female"?`<button class="btn sm gold" onclick="makeCode('${id}')">دعوة العائلة</button>`:""}
+  ${canEdit()?`<button class="btn sm gold" onclick="makeCode('${id}')">دعوة العائلة</button>`:""}
   <div class="row">${canEdit()?`<button class="btn sm" onclick="pick('${id}','merge')">دمج اسم مكرر</button><button class="btn sm" onclick="pick('${id}','sp')">ربط بزوج/زوجة موجود</button>`:""}${canEdit()||id===S.w?`<button class="btn sm gold" onclick="kidsForm('${id}')">+ أولاد دفعة واحدة</button>`:""}${mine(id)?`<button class="btn sm gold" onclick="personForm('${id}')">تعديل</button>`:""}${canEdit()?`<button class="btn sm" onclick="personForm(null,'${id}')">+ إضافة قريب</button><button class="btn sm gold" onclick="personForm('${id}')">تعديل</button><button class="btn sm red" onclick="delPerson('${id}')">حذف</button>`:""}<button class="btn sm" onclick="closeModal()">إغلاق</button></div>`);
 }
 function shrink(file,max){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>{const i=new Image();i.onload=()=>{const k=Math.min(1,max/Math.max(i.width,i.height));const c=document.createElement("canvas");c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);c.getContext("2d").drawImage(i,0,0,c.width,c.height);res(c.toDataURL("image/jpeg",.7))};i.onerror=rej;i.src=r.result};r.onerror=rej;r.readAsDataURL(file)})}
@@ -296,20 +296,20 @@ function savePerson(id){
 function famView(){
   const w=ix.by[S.w],sp=(ix.sp[w.id]||[]).map(i=>ix.by[i]),ch=(ix.ch[w.id]||[]).map(i=>ix.by[i]);
   const L=(t,a)=>`<h3>${t}</h3>${a.map(p=>`<div style="margin-bottom:6px">${card(p)}</div>`).join("")||"<p>لا يوجد بعد</p>"}`;
-  return `<div class="card"><h2>عائلة ${esc(w.name)}</h2>${card(w)}${L("الزوج",sp)}${L("الأولاد والبنات",ch)}
-  <div class="row"><button class="btn gold" onclick="famForm('child')">+ إضافة ابن أو بنت</button><button class="btn gold" onclick="kidsForm(S.w)">+ إضافة الأولاد دفعة واحدة</button><button class="btn" onclick="famForm('spouse')">+ إضافة الزوج</button></div>
-  <p class="note">اضغطي على الاسم لتعديله.${FAM?" بعد ما تكملين، نزّلي ملف الإضافات وأرسليه لمدير العائلة.":""}</p>${FAM?`<button class="btn" onclick="sendChanges()">تنزيل ملف الإضافات</button>`:""}</div>`;
+  return `<div class="card"><h2>عائلة ${esc(w.name)}</h2>${card(w)}${L(w.gender==="female"?"الزوج":"الزوجة",sp)}${L("الأولاد والبنات",ch)}
+  <div class="row"><button class="btn gold" onclick="famForm('child')">+ إضافة ابن أو بنت</button><button class="btn gold" onclick="kidsForm(S.w)">+ إضافة الأولاد دفعة واحدة</button><button class="btn" onclick="famForm('spouse')">+ إضافة ${w.gender==="female"?"الزوج":"الزوجة"}</button></div>
+  <p class="note">للتعديل اضغط على الاسم.${FAM?" بعد ما تكملين، نزّلي ملف الإضافات وأرسليه لمدير العائلة.":""}</p>${FAM?`<button class="btn" onclick="sendChanges()">تنزيل ملف الإضافات</button>`:""}</div>`;
 }
 function famForm(t){
-  const c=t==="child",sp=ix.sp[S.w]||[];
-  openModal(`<h3>${c?"إضافة ابن أو بنت":"إضافة الزوج"}</h3><label>الاسم</label><input id="n_name">
-  ${c?`<label>الجنس</label><select id="n_g"><option value="male">ابن</option><option value="female">بنت</option></select>${sp.length?`<label>الأب</label><select id="n_f">${sp.map(i=>`<option value="${i}">${esc(ix.by[i].name)}</option>`).join("")}</select>`:`<p class="note">الأفضل تضيفين الزوج أولاً حتى يرتبط الأولاد بأبوهم.</p>`}<label>تاريخ الميلاد</label><input id="n_bd" type="date">`:`<label>من أي عائلة؟</label><input id="n_fm">`}
+  const c=t==="child",sp=ix.sp[S.w]||[],f=ix.by[S.w].gender==="female";
+  openModal(`<h3>${c?"إضافة ابن أو بنت":f?"إضافة الزوج":"إضافة الزوجة"}</h3><label>الاسم</label><input id="n_name">
+  ${c?`<label>الجنس</label><select id="n_g"><option value="male">ابن</option><option value="female">بنت</option></select>${sp.length?`<label>${f?"الأب":"الأم"}</label><select id="n_f">${sp.map(i=>`<option value="${i}">${esc(ix.by[i].name)}</option>`).join("")}</select>`:`<p class="note">الأفضل إضافة ${f?"الزوج":"الزوجة"} أولاً حتى يرتبط الأولاد بالأب والأم.</p>`}<label>تاريخ الميلاد</label><input id="n_bd" type="date">`:`<label>من أي عائلة؟</label><input id="n_fm">`}
   <button class="btn" onclick="famSave('${t}')">حفظ</button>`);
 }
 function famSave(t){
   const name=val("n_name").trim();if(!S.w||!name)return toast("الاسم مطلوب");
-  const c=t==="child",fa=val("n_f"),w=ix.by[S.w],h=ix.by[fa];
-  const p={id:uid(),name,gender:c?val("n_g"):"male",bd:val("n_bd"),family:c?(h&&h.family)||"":val("n_fm").trim(),father:c&&h?h.name:"",branch:w.branch||"",by:S.w};
+  const c=t==="child",fa=val("n_f"),w=ix.by[S.w],h=w.gender==="female"?ix.by[fa]:w;
+  const p={id:uid(),name,gender:c?val("n_g"):w.gender==="female"?"male":"female",bd:val("n_bd"),family:c?(h&&h.family)||"":val("n_fm").trim(),father:c&&h?h.name:"",branch:w.branch||"",by:S.w};
   DB.persons.push(p);DB.rels.push({t:c?"pc":"sp",a:S.w,b:p.id});if(c&&fa)DB.rels.push({t:"pc",a:fa,b:p.id});
   lg("إضافة من عائلة "+w.name+": "+name);save();closeModal();render();toast("تم الحفظ");
 }
@@ -517,7 +517,7 @@ async function codeLogin(){
     openModal(`<h3>ما تم الدخول</h3><p>${k==="permission-denied"?"الرمز غير موجود أو ملغي. اطلبي من مدير العائلة الرمز الجديد.":/network|unavailable|offline/.test(k)?"ماكو اتصال بالإنترنت. جربي مرة ثانية.":"افتحي الرابط بمتصفح Safari أو Chrome وجربي مرة ثانية."}</p><p dir="ltr">${esc(k)}</p><button class="btn sm" onclick="closeModal()">إغلاق</button>`)}
 }
 const linkCode=()=>(new URLSearchParams(location.search).get("c")||"").replace(/[^A-Za-z0-9]/g,"");
-const codeBox=()=>`<div class="card" style="max-width:420px;margin:12px auto"><h3>دخول العائلة بالرمز</h3><input id="code" dir="ltr" autocomplete="off" placeholder="الرمز" value="${linkCode()}"><button class="btn gold" style="width:100%" onclick="codeLogin()">دخول</button></div>`;
+const codeBox=()=>`<div class="card" style="max-width:420px;margin:12px auto"><h3>دخول بالرمز</h3><input id="code" dir="ltr" autocomplete="off" placeholder="الرمز" value="${linkCode()}"><button class="btn gold" style="width:100%" onclick="codeLogin()">دخول</button></div>`;
 function lockView(){return codeBox()+(linkCode()?"":`<div class="card" style="max-width:420px;margin:12px auto"><h3>دخول المدير</h3><label>الإيميل</label><input id="em" type="email" dir="ltr"><label>كلمة المرور</label><input id="pw1" type="password"><button class="btn" style="width:100%" onclick="adminLogin()">دخول</button></div>`)}
 function adminLogin(){au.signInWithEmailAndPassword(val("em").trim(),val("pw1")).catch(()=>toast("الإيميل أو كلمة المرور غير صحيحة"))}
 function lockNow(){closeModal();stop();au.signOut();render()}
@@ -528,7 +528,7 @@ async function makeCode(w,renew){
     const b=fs.batch();b.set(fs.doc("codes/"+c),{w});if(old)b.delete(fs.doc("codes/"+old));b.set(fs.doc("private/codes"),{[w]:c},{merge:true});
     try{await b.commit()}catch(e){return fail(e)}C.codes[w]=c;
   }
-  const link=location.origin+location.pathname+"?c="+c,msg="شجرة عائلتنا، ضيفي زوجج وأولادج:\n"+link+"\nالرمز: "+c;
+  const link=location.origin+location.pathname+"?c="+c,msg="شجرة عائلتنا، أضف عائلتك (الزوج أو الزوجة والأولاد):\n"+link+"\nالرمز: "+c;
   openModal(`<h3>دعوة عائلة ${esc(ix.by[w].name)}</h3><h2 dir="ltr" style="text-align:center">${c}</h2><p dir="ltr" style="word-break:break-all">${esc(link)}</p><a class="btn gold" target="_blank" href="https://wa.me/?text=${encodeURIComponent(msg)}">إرسال بالواتساب</a> <button class="btn sm red" onclick="makeCode('${w}',true)">رمز جديد (يلغي القديم)</button> <button class="btn sm" onclick="closeModal()">إغلاق</button>`);
 }
 au.onAuthStateChanged(u=>{if(!u){stop();render()}else if(u.uid===ADMIN)enter(null);else memberEnter().catch(fail)});
