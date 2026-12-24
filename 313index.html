@@ -513,7 +513,8 @@ async function codeLogin(){
     if(!au.currentUser)await au.signInAnonymously();
     if(isAdmin())return toast("أنت داخل كمدير");
     await fs.doc("members/"+au.currentUser.uid).set({code:c});await memberEnter();
-  }catch(e){toast("الرمز غير صحيح أو تعذر الاتصال")}
+  }catch(e){console.error(e);const k=e.code||e.message;
+    openModal(`<h3>ما تم الدخول</h3><p>${k==="permission-denied"?"الرمز غير موجود أو ملغي. اطلبي من مدير العائلة الرمز الجديد.":/network|unavailable|offline/.test(k)?"ماكو اتصال بالإنترنت. جربي مرة ثانية.":"افتحي الرابط بمتصفح Safari أو Chrome وجربي مرة ثانية."}</p><p dir="ltr">${esc(k)}</p><button class="btn sm" onclick="closeModal()">إغلاق</button>`)}
 }
 const linkCode=()=>(new URLSearchParams(location.search).get("c")||"").replace(/[^A-Za-z0-9]/g,"");
 const codeBox=()=>`<div class="card" style="max-width:420px;margin:12px auto"><h3>دخول العائلة بالرمز</h3><input id="code" dir="ltr" autocomplete="off" placeholder="الرمز" value="${linkCode()}"><button class="btn gold" style="width:100%" onclick="codeLogin()">دخول</button></div>`;
