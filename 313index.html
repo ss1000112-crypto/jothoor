@@ -61,7 +61,7 @@ h1,h2,h3{color:var(--g);margin:6px 0}
 @keyframes stin{from{opacity:0;transform:translateY(24px) scale(.8)}to{opacity:1;transform:none}}
 .sth{font-size:30px;color:#e25563}.stl{width:3px;height:28px;background:#c9a227}
 .stin p{font-size:20px;line-height:1.8;max-width:700px}
-.stb{display:flex;gap:8px;justify-content:center;padding:10px;flex-wrap:wrap}.stb button{font:inherit;border:0;border-radius:10px;padding:10px 16px}
+.stb{display:flex;gap:8px;justify-content:center;padding:10px;flex-wrap:wrap}.stb select{width:auto;margin:0;font:inherit;border-radius:10px}.stb button{font:inherit;border:0;border-radius:10px;padding:10px 16px}
 </style>
 </head>
 <body>
@@ -551,9 +551,31 @@ let ST={list:[],i:0,play:true,t:null},stVoice=true,stRun=0;
 const TTS=window.speechSynthesis;
 function stSpeak(text,done){
   const u=new SpeechSynthesisUtterance(text.replace("♥",""));u.lang="ar-SA";u.rate=.9;
-  const v=TTS.getVoices().find(x=>/^ar/i.test(x.lang));if(v)u.voice=v;
+  const v=stVoices().find(x=>x.name===stPick)||stVoices()[0];if(v){u.voice=v;u.lang=v.lang}
   u.onend=done;TTS.speak(u);
 }
+let stPick="",stMusic=true,AC=null,MG=null,mT=null,mStep=0,mNext=0,mSoft=false;
+const stScore=v=>(/IQ/i.test(v.lang)?10:0)+(/premium|enhanced|natural/i.test(v.name+v.voiceURI)?5:0);
+const stVoices=()=>TTS?TTS.getVoices().filter(v=>/^ar/i.test(v.lang)).sort((a,b)=>stScore(b)-stScore(a)):[];
+/* موسيقى من تأليف التطبيق: بيانو وطبلة على مقام الحجاز */
+function tone(f,t,len,vol,type){const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f,t);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+len);o.connect(g);g.connect(MG);o.start(t);o.stop(t+len+.05)}
+const piano=(f,t,v)=>{tone(f,t,1.2,v,"triangle");tone(f*2,t,.6,v*.3,"sine")};
+function dum(t){const o=AC.createOscillator(),g=AC.createGain();o.frequency.setValueAtTime(140,t);o.frequency.exponentialRampToValueAtTime(50,t+.2);g.gain.setValueAtTime(.7,t);g.gain.exponentialRampToValueAtTime(.001,t+.3);o.connect(g);g.connect(MG);o.start(t);o.stop(t+.35)}
+function tek(t){const b=AC.createBuffer(1,AC.sampleRate*.08,AC.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3);const n=AC.createBufferSource(),h=AC.createBiquadFilter(),g=AC.createGain();h.type="highpass";h.frequency.value=2500;g.gain.value=.35;n.buffer=b;n.connect(h);h.connect(g);g.connect(MG);n.start(t)}
+function tick(){
+  const mel=[293.7,370,392,440,466.2,440,392,370,311.1,370,392,370,311.1,293.7,261.6,293.7],bass=[146.8,196,155.6,146.8];
+  while(mNext<AC.currentTime+.3){const k=mStep%32;
+    if(k%2===0)piano(mel[(k/2)%16],mNext,.16);if(k%8===0)piano(bass[(k/8)%4],mNext,.2);
+    if(!mSoft){if([0,8,12].includes(k%16))dum(mNext);if([2,6,10,14,15].includes(k%16))tek(mNext)}
+    mStep++;mNext+=mSoft?.3:.22}
+}
+function musicStart(){
+  const C2=window.AudioContext||window.webkitAudioContext;if(!C2||mT||!stMusic)return;
+  if(!AC){AC=new C2();MG=AC.createGain();MG.connect(AC.destination)}
+  AC.resume();MG.gain.value=.35;mNext=AC.currentTime+.1;mT=setInterval(tick,100);
+}
+function musicStop(){clearInterval(mT);mT=null;if(MG)MG.gain.value=0}
+function stTune(){stMusic=!stMusic;stMusic?musicStart():musicStop();showScene()}
 function stMute(){stVoice=!stVoice;showScene()}
 function storyScenes(){
   const P=ix.P,g={};P.forEach(p=>g[p.id]=0);
@@ -566,9 +588,11 @@ function storyScenes(){
   return list.sort((a,b)=>a.g-b.g||bd(a.pa[0]).localeCompare(bd(b.pa[0])));
 }
 function storyText(f){
-  const p=f.pa.map(i=>ix.by[i]),n=x=>esc(x.name),kids=f.ch.length>2&&f.ch.length<11?" "+f.ch.length+" من الأولاد والبنات":"";
-  const start=p.length===2?`تزوج ${n(p[0])} من ${n(p[1])}`:`${n(p[0])}`;
-  return f.ch.length?`${start}${p.length===2?" وأنجبا":p[0].gender==="female"?" أنجبت":"أنجب"}${kids}: ${f.ch.map(i=>n(ix.by[i])).join("، ")}`:start;
+  const p=f.pa.map(i=>ix.by[i]),n=x=>esc(x.name)+(x.dead?(x.gender==="female"?" الله يرحمها":" الله يرحمه"):"");
+  const start=p.length===2?`${n(p[0])} تزوّج من ${n(p[1])}`:n(p[0]);
+  if(!f.ch.length)return start+"، وألف مبروك";
+  const verb=p.length===2?"، وخلّفوا":p[0].gender==="female"?" خلّفت":" خلّف";
+  return `${start}${verb}: ${f.ch.map(i=>n(ix.by[i])).join("، و")}`;
 }
 const stCard=(i,d)=>{const p=ix.by[i];return `<div class="stc${p.dead?" dead":""}" style="animation-delay:${d}s">${avatar(p)}<b>${esc(p.name)}</b>${p.dead?"<small>رحمه الله</small>":p.family?`<small>عائلة ${esc(p.family)}</small>`:""}</div>`};
 function openStory(){
@@ -585,7 +609,8 @@ function showScene(){
   <div class="str">${f.pa.map((i,k)=>(k?'<span class="sth">♥</span>':"")+stCard(i,k*.5)).join("")}</div>
   ${f.ch.length?`<div class="stl"></div><div class="str">${f.ch.map((i,k)=>stCard(i,1.4+k*.5)).join("")}</div>`:""}
   <p>${storyText(f)}</p></div>
-  <div class="stb"><button onclick="stStep(-1)">السابق</button><button onclick="stToggle()">${ST.play?"⏸ إيقاف":"▶ تشغيل"}</button><button onclick="stStep(1)">التالي</button><button onclick="stMute()">${stVoice?"🔊 الصوت":"🔇 بدون صوت"}</button><button onclick="closeStory()">✕ إغلاق</button></div>`;
+  <div class="stb"><button onclick="stStep(-1)">السابق</button><button onclick="stToggle()">${ST.play?"⏸ إيقاف":"▶ تشغيل"}</button><button onclick="stStep(1)">التالي</button><button onclick="stMute()">${stVoice?"🔊 الصوت":"🔇 بدون صوت"}</button><button onclick="stTune()">${stMusic?"🎵 الموسيقى":"🔕 بدون موسيقى"}</button>${stVoices().length>1?`<select onchange="stPick=this.value;showScene()">${stVoices().map(v=>`<option ${v.name===stPick?"selected":""}>${esc(v.name)}</option>`).join("")}</select>`:""}<button onclick="closeStory()">✕ إغلاق</button></div>`;
+  mSoft=f.pa.every(i=>ix.by[i].dead);ST.play?musicStart():musicStop();
   const run=++stRun,next=ms=>{clearTimeout(ST.t);if(ST.play&&!last)ST.t=setTimeout(()=>stStep(1),ms)};
   if(TTS)TTS.cancel();
   if(TTS&&stVoice&&ST.play){const text=d.querySelector("p").textContent;next(10000+text.length*150);stSpeak(text,()=>{if(run===stRun&&$("#story"))next(1200)})}
@@ -593,7 +618,7 @@ function showScene(){
 }
 function stStep(n){ST.i=Math.max(0,Math.min(ST.list.length-1,ST.i+n));showScene()}
 function stToggle(){ST.play=!ST.play;showScene()}
-function closeStory(){clearTimeout(ST.t);stRun++;if(TTS)TTS.cancel();const d=$("#story");if(d)d.remove()}
+function closeStory(){clearTimeout(ST.t);musicStop();stRun++;if(TTS)TTS.cancel();const d=$("#story");if(d)d.remove()}
 document.body.insertAdjacentHTML("beforeend",'<button id="stbtn" onclick="openStory()">▶ قصة العائلة</button>');
 window.addEventListener("keydown",e=>{if(e.key==="Escape")closeModal()});
 render();
