@@ -53,6 +53,15 @@ h1,h2,h3{color:var(--g);margin:6px 0}
 .tag{display:inline-block;background:#1f4d3a14;border-radius:8px;padding:1px 8px;margin:2px;font-size:14px}
 @media(max-width:600px){.hero h1{font-size:36px}}
 .dead{border:3px solid #000!important}
+#stbtn{position:fixed;left:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:40;background:#c9a227;color:#111;border:0;border-radius:30px;padding:12px 18px;font:inherit;font-weight:bold}
+#story{position:fixed;inset:0;z-index:100;background:#14342a;color:#fff;display:flex;flex-direction:column;padding:env(safe-area-inset-top,0px) 10px env(safe-area-inset-bottom,0px)}
+.stin{flex:1;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:10px;text-align:center}
+.str{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center}
+.stc{background:#fffdf6;color:#14342a;border:2px solid #c9a227;border-radius:14px;padding:10px;width:110px;display:flex;flex-direction:column;align-items:center;gap:4px;opacity:0;animation:stin .7s forwards}
+@keyframes stin{from{opacity:0;transform:translateY(24px) scale(.8)}to{opacity:1;transform:none}}
+.sth{font-size:30px;color:#e25563}.stl{width:3px;height:28px;background:#c9a227}
+.stin p{font-size:20px;line-height:1.8;max-width:700px}
+.stb{display:flex;gap:8px;justify-content:center;padding:10px;flex-wrap:wrap}.stb button{font:inherit;border:0;border-radius:10px;padding:10px 16px}
 </style>
 </head>
 <body>
@@ -537,6 +546,55 @@ async function makeCode(w,renew){
   openModal(`<h3>دعوة عائلة ${esc(ix.by[w].name)}</h3><h2 dir="ltr" style="text-align:center">${c}</h2><p dir="ltr" style="word-break:break-all">${esc(link)}</p><a class="btn gold" target="_blank" href="https://wa.me/?text=${encodeURIComponent(msg)}">إرسال بالواتساب</a> <button class="btn sm red" onclick="makeCode('${w}',true)">رمز جديد (يلغي القديم)</button> <button class="btn sm" onclick="closeModal()">إغلاق</button>`);
 }
 au.onAuthStateChanged(u=>{if(!u){stop();render()}else if(u.uid===ADMIN)enter(null);else memberEnter().catch(fail)});
+/* ---------- قصة العائلة ---------- */
+let ST={list:[],i:0,play:true,t:null},stVoice=true,stRun=0;
+const TTS=window.speechSynthesis;
+function stSpeak(text,done){
+  const u=new SpeechSynthesisUtterance(text.replace("♥",""));u.lang="ar-SA";u.rate=.9;
+  const v=TTS.getVoices().find(x=>/^ar/i.test(x.lang));if(v)u.voice=v;
+  u.onend=done;TTS.speak(u);
+}
+function stMute(){stVoice=!stVoice;showScene()}
+function storyScenes(){
+  const P=ix.P,g={};P.forEach(p=>g[p.id]=0);
+  for(let n=0,ch=true;ch&&n<60;n++){ch=false;P.forEach(p=>{const v=Math.max(g[p.id],...(ix.par[p.id]||[]).map(i=>g[i]+1),...(ix.sp[p.id]||[]).map(i=>g[i]));if(v>g[p.id]){g[p.id]=v;ch=true}})}
+  const fam={},add=ids=>fam[ids.slice().sort().join()]||(fam[ids.slice().sort().join()]={pa:ids,ch:[]});
+  P.forEach(p=>{const pa=(ix.par[p.id]||[]).filter(i=>ix.by[i]&&!ix.by[i].del);if(pa.length)add(pa).ch.push(p.id)});
+  P.forEach(p=>(ix.sp[p.id]||[]).forEach(j=>{if(!Object.values(fam).some(f=>f.pa.includes(p.id)&&f.pa.includes(j)))add([p.id,j])}));
+  const bd=i=>ix.by[i].bd||"9999";
+  const list=Object.values(fam).map(f=>{f.pa.sort((a,b)=>(ix.by[a].gender==="female")-(ix.by[b].gender==="female"));f.ch.sort((a,b)=>bd(a).localeCompare(bd(b)));f.g=Math.max(...f.pa.map(i=>g[i]));return f});
+  return list.sort((a,b)=>a.g-b.g||bd(a.pa[0]).localeCompare(bd(b.pa[0])));
+}
+function storyText(f){
+  const p=f.pa.map(i=>ix.by[i]),n=x=>esc(x.name),kids=f.ch.length>2&&f.ch.length<11?" "+f.ch.length+" من الأولاد والبنات":"";
+  const start=p.length===2?`تزوج ${n(p[0])} من ${n(p[1])}`:`${n(p[0])}`;
+  return f.ch.length?`${start}${p.length===2?" وأنجبا":p[0].gender==="female"?" أنجبت":"أنجب"}${kids}: ${f.ch.map(i=>n(ix.by[i])).join("، ")}`:start;
+}
+const stCard=(i,d)=>{const p=ix.by[i];return `<div class="stc${p.dead?" dead":""}" style="animation-delay:${d}s">${avatar(p)}<b>${esc(p.name)}</b>${p.dead?"<small>رحمه الله</small>":p.family?`<small>عائلة ${esc(p.family)}</small>`:""}</div>`};
+function openStory(){
+  if(!S.auth||!ix.P||!ix.P.length)return toast("ادخل أولاً وأضف أفراد العائلة");
+  closeModal();ST={list:storyScenes(),i:0,play:true,t:null};
+  if(!ST.list.length)return toast("أضف زواجاً أو أولاداً حتى تبدأ القصة");
+  const d=document.createElement("div");d.id="story";document.body.appendChild(d);showScene();
+}
+function showScene(){
+  clearTimeout(ST.t);const d=$("#story");if(!d)return;const f=ST.list[ST.i];
+  if(!f.pa.every(i=>ix.by[i])){closeStory();return}
+  const last=ST.i===ST.list.length-1;
+  d.innerHTML=`<div class="stin"><small>الجيل ${f.g+1} · مشهد ${ST.i+1} من ${ST.list.length}</small>
+  <div class="str">${f.pa.map((i,k)=>(k?'<span class="sth">♥</span>':"")+stCard(i,k*.5)).join("")}</div>
+  ${f.ch.length?`<div class="stl"></div><div class="str">${f.ch.map((i,k)=>stCard(i,1.4+k*.5)).join("")}</div>`:""}
+  <p>${storyText(f)}</p></div>
+  <div class="stb"><button onclick="stStep(-1)">السابق</button><button onclick="stToggle()">${ST.play?"⏸ إيقاف":"▶ تشغيل"}</button><button onclick="stStep(1)">التالي</button><button onclick="stMute()">${stVoice?"🔊 الصوت":"🔇 بدون صوت"}</button><button onclick="closeStory()">✕ إغلاق</button></div>`;
+  const run=++stRun,next=ms=>{clearTimeout(ST.t);if(ST.play&&!last)ST.t=setTimeout(()=>stStep(1),ms)};
+  if(TTS)TTS.cancel();
+  if(TTS&&stVoice&&ST.play){const text=d.querySelector("p").textContent;next(10000+text.length*150);stSpeak(text,()=>{if(run===stRun&&$("#story"))next(1200)})}
+  else next(4500+f.ch.length*600);
+}
+function stStep(n){ST.i=Math.max(0,Math.min(ST.list.length-1,ST.i+n));showScene()}
+function stToggle(){ST.play=!ST.play;showScene()}
+function closeStory(){clearTimeout(ST.t);stRun++;if(TTS)TTS.cancel();const d=$("#story");if(d)d.remove()}
+document.body.insertAdjacentHTML("beforeend",'<button id="stbtn" onclick="openStory()">▶ قصة العائلة</button>');
 window.addEventListener("keydown",e=>{if(e.key==="Escape")closeModal()});
 render();
 </script>
