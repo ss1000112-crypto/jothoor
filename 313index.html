@@ -52,6 +52,7 @@ h1,h2,h3{color:var(--g);margin:6px 0}
 .note{background:#fff7dd;border-radius:10px;padding:8px 12px;font-size:14px}
 .tag{display:inline-block;background:#1f4d3a14;border-radius:8px;padding:1px 8px;margin:2px;font-size:14px}
 @media(max-width:600px){.hero h1{font-size:36px}}
+.dead{border:3px solid #000!important}
 </style>
 </head>
 <body>
@@ -174,7 +175,8 @@ function homeView(){
 function avatar(p){return `<div class="av">${p.photo?`<img src="${p.photo}" alt="">`:esc((p.name||"?").trim().charAt(0))}</div>`}
 function roles(p){const f=p.gender==="female",o=[];if((ix.ch[p.id]||[]).length)o.push(f?"أم":"أب");if((ix.sp[p.id]||[]).length)o.push(f?"زوجة":"زوج");const par=(ix.par[p.id]||[]).map(i=>ix.by[i]);if(par.length){const d=par.find(x=>x.gender==="male")||par[0];o.push((f?"بنت ":"ابن ")+d.name)}return o.join("، ")}
 const info=p=>[roles(p),p.family?"عائلة "+p.family:""].filter(Boolean).map(x=>`<small>${esc(x)}</small>`).join("");
-function card(p){return `<span class="pc" onclick="openProfile('${p.id}')">${avatar(p)}<span><b>${esc(p.name)}</b><small>${esc(age(p.bd))}</small>${info(p)}</span></span>`}
+const deadCls=p=>p.dead?" dead":"";
+function card(p){return `<span class="pc${deadCls(p)}" onclick="openProfile('${p.id}')">${avatar(p)}<span><b>${esc(p.name)}</b><small>${esc(age(p.bd))}</small>${info(p)}</span></span>`}
 function personOpts(sel){return ix.P.map(p=>`<option value="${p.id}" ${p.id===sel?"selected":""}>${esc(p.name)}</option>`).join("")}
 function chartHtml(){
   if(!ix.P.length)return `<div class="card">الشجرة فارغة. ${canEdit()?"اضغط «+ إضافة فرد» وابدأ بأول شخص.":""}</div>`;
@@ -207,7 +209,7 @@ function chartHtml(){
     lines+=`<path d="${d}" fill="none" stroke="${COL[n%COL.length]}" stroke-width="2"/>`;
   });
   P.forEach(p=>{
-    cards+=`<span class="nc ${p.gender==="female"?"f":""}" style="position:absolute;left:${x[p.id]-W/2}px;top:${top(p.id)}px;width:${W}px;max-width:${W}px;height:${H}px;overflow:hidden" onclick="openProfile('${p.id}')">${avatar(p)}<b>${esc(p.name)}</b>${info(p)}${p.bd?`<small>مواليد ${esc(p.bd.slice(0,4))}</small>`:""}</span>`;
+    cards+=`<span class="nc ${p.gender==="female"?"f":""}${deadCls(p)}" style="position:absolute;left:${x[p.id]-W/2}px;top:${top(p.id)}px;width:${W}px;max-width:${W}px;height:${H}px;overflow:hidden" onclick="openProfile('${p.id}')">${avatar(p)}<b>${esc(p.name)}</b>${info(p)}${p.bd?`<small>مواليد ${esc(p.bd.slice(0,4))}</small>`:""}</span>`;
   });
   rows.filter(Boolean).forEach(row=>row.forEach(u=>u.forEach((i,k)=>{if(k)lines+=`<text x="${x[i]-W/2-SG/2}" y="${top(i)+H/2+6}" text-anchor="middle" fill="#c9a227" font-size="20">♥</text>`})));
   const tw=Math.max(...P.map(p=>x[p.id]))+W/2,th=Math.max(...P.map(p=>top(p.id)))+H;
@@ -237,7 +239,7 @@ function openProfile(id){
   const gl=DB.gallery.filter(x=>x.pid===id);
   openModal(`<div class="row">${avatar(p)}<h2 style="margin:0">${esc(p.name)}</h2></div>
   <p>${p.bd?`<b>الميلاد:</b> ${esc(p.bd)}<br><b>العمر:</b> ${esc(age(p.bd,true))}<br><b>البرج:</b> ${esc(zodiac(p.bd))} <small>(معلومة ترفيهية فقط)</small><br>`:""}
-  <b>الصلة:</b> ${esc(roles(p)||"—")}<br><b>العائلة:</b> ${esc(p.family||"—")}<br>${(ix.sp[id]||[]).map(i=>`${p.gender==="female"?"متزوجة":"متزوج"} من ${nm(i)}${ix.by[i].family?" (عائلة "+esc(ix.by[i].family)+")":""}<br>`).join("")}<b>الأب:</b> ${list(fa)}<br><b>الأم:</b> ${list(mo)}<br><b>الزوج/الزوجة:</b> ${list(ix.sp[id])}<br>
+  ${p.dead?"<b>متوفى، رحمه الله</b><br>":""}<b>الصلة:</b> ${esc(roles(p)||"—")}<br><b>العائلة:</b> ${esc(p.family||"—")}<br>${(ix.sp[id]||[]).map(i=>`${p.gender==="female"?"متزوجة":"متزوج"} من ${nm(i)}${ix.by[i].family?" (عائلة "+esc(ix.by[i].family)+")":""}<br>`).join("")}<b>الأب:</b> ${list(fa)}<br><b>الأم:</b> ${list(mo)}<br><b>الزوج/الزوجة:</b> ${list(ix.sp[id])}<br>
   <b>الأبناء والبنات:</b> ${list(ix.ch[id])}<br><b>الإخوة والأخوات:</b> ${list(sib)}<br><b>الفرع:</b> ${esc(br?br.name:"—")}</p>
   ${p.bio?`<p class="note">${esc(p.bio)}</p>`:""}
   <h3>الصور</h3>${gl.length?`<div class="gal">${gl.map(x=>`<img src="${x.img}" title="${esc(x.cap||"")}" alt="" ${canEdit()?`onclick="delGal('${x.id}','${id}')"`:""}>`).join("")}</div>${canEdit()?`<small>اضغط على صورة لحذفها</small>`:""}`:"<p>لا توجد صور.</p>"}
@@ -266,6 +268,7 @@ function personForm(id,relTo){
   <label>الاسم الكامل</label><input id="f_name" value="${esc(p.name||"")}">
   <label>اسم الأب</label><input id="f_fa" value="${esc(p.father||"")}">
   <label>اسم الجد</label><input id="f_gf" value="${esc(p.grand||"")}">
+  <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="f_dead" style="width:auto" ${p.dead?"checked":""}> متوفى (رحمه الله)</label>
   <label>العائلة / العشيرة</label><input id="f_fm" value="${esc(p.family||"")}">
   <label>الجنس</label><select id="f_g"><option value="male" ${p.gender==="male"?"selected":""}>ذكر</option><option value="female" ${p.gender==="female"?"selected":""}>أنثى</option></select>
   <label>تاريخ الميلاد</label><input id="f_bd" type="date" value="${esc(p.bd||"")}">
@@ -276,7 +279,7 @@ function personForm(id,relTo){
 }
 function savePerson(id){
   if(S.w?!mine(id):!canEdit())return;
-  const d={name:val("f_name").trim(),father:val("f_fa").trim(),grand:val("f_gf").trim(),family:val("f_fm").trim(),gender:val("f_g"),bd:val("f_bd"),branch:val("f_br"),bio:val("f_bio").trim()};
+  const d={name:val("f_name").trim(),father:val("f_fa").trim(),grand:val("f_gf").trim(),family:val("f_fm").trim(),dead:$("#f_dead").checked,gender:val("f_g"),bd:val("f_bd"),branch:val("f_br"),bio:val("f_bio").trim()};
   if(!d.name)return toast("الاسم مطلوب");
   if(id){Object.assign(ix.by[id],d);lg("تعديل: "+d.name)}
   else{
@@ -294,7 +297,9 @@ function savePerson(id){
 
 /* ---------- رمز البنت وعائلتها ---------- */
 function famView(){
-  const w=ix.by[S.w],sp=(ix.sp[w.id]||[]).map(i=>ix.by[i]),ch=(ix.ch[w.id]||[]).map(i=>ix.by[i]);
+  const w=ix.by[S.w];
+  if(!w)return `<div class="card">${C.ready?"ما لكينا هذا الشخص بالشجرة. اطلب من مدير العائلة رابط جديد.":"جاري تحميل العائلة..."}</div>`;
+  const sp=(ix.sp[w.id]||[]).map(i=>ix.by[i]),ch=(ix.ch[w.id]||[]).map(i=>ix.by[i]);
   const L=(t,a)=>`<h3>${t}</h3>${a.map(p=>`<div style="margin-bottom:6px">${card(p)}</div>`).join("")||"<p>لا يوجد بعد</p>"}`;
   return `<div class="card"><h2>عائلة ${esc(w.name)}</h2>${card(w)}${L(w.gender==="female"?"الزوج":"الزوجة",sp)}${L("الأولاد والبنات",ch)}
   <div class="row"><button class="btn gold" onclick="famForm('child')">+ إضافة ابن أو بنت</button><button class="btn gold" onclick="kidsForm(S.w)">+ إضافة الأولاد دفعة واحدة</button><button class="btn" onclick="famForm('spouse')">+ إضافة ${w.gender==="female"?"الزوج":"الزوجة"}</button></div>
@@ -376,7 +381,7 @@ function merge(d){
   for(const q of d.persons){
     if(!q||!safe(q.id))continue;const f={};
     for(const k of ["name","father","grand","family","bd","bio"])if(typeof q[k]==="string")f[k]=q[k];
-    if(!f.name)continue;f.gender=q.gender==="female"?"female":"male";
+    if(!f.name)continue;f.gender=q.gender==="female"?"female":"male";if(typeof q.dead==="boolean")f.dead=q.dead;
     const old=DB.persons.find(p=>p.id===q.id);
     if(old){if(!old.del&&ok.has(old.id))Object.assign(old,f);continue}
     const link=d.rels.find(r=>r&&r.a===w&&r.b===q.id&&(r.t==="pc"||r.t==="sp"));if(!link)continue;
